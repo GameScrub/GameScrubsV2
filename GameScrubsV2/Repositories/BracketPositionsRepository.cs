@@ -25,13 +25,27 @@ public sealed class BracketPositionsRepository
 	private const string CacheKeyPrefix = "bracketPositions";
 	private static string GetCacheKey(BracketType bracketType) => $"{CacheKeyPrefix}:{bracketType}";
 
+	/// <summary>
+	/// Bracket routing only changes through migrations, which can run while the app is up.
+	/// The expiry means a running app picks up a routing change without a restart.
+	/// </summary>
+	public static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(5);
+
+	/// <summary>
+	/// The routing for a bracket type. Shared by the bracket view and scoring, so both always
+	/// use the same routing. The returned positions are shared between requests: do not modify them.
+	/// </summary>
 	public async Task<List<BracketPosition>?> GetByTypeAsync(BracketType bracketType, CancellationToken cancellationToken)
 	{
-		var positions = await _cache.GetOrCreateAsync(GetCacheKey(bracketType), async _ =>
-			await _dbContext.BracketPositions
+		var positions = await _cache.GetOrCreateAsync(GetCacheKey(bracketType), async entry =>
+		{
+			entry.AbsoluteExpirationRelativeToNow = CacheDuration;
+
+			return await _dbContext.BracketPositions
 				.AsNoTracking()
 				.Where(dbBracket => dbBracket.Type == bracketType)
-				.ToListAsync(cancellationToken));
+				.ToListAsync(cancellationToken);
+		});
 
 		if (positions is null)
 		{
