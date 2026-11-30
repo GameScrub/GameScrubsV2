@@ -10,6 +10,22 @@ GameScrubsV2 is a tournament bracket management system with three main component
 2. **Frontend Web App** (`GameScrubsV2.Web/`) - Vue.js 3 SPA with Tailwind CSS
 3. **Integration Tests** (`GameScrubsV2.IntegrationTests/`) - xUnit integration test suite
 
+## Bracket Rules (not inferable from the code)
+
+Brackets are single or double elimination for 8, 16 or 32 players. The routing (where each match's winner and loser go) is stored as `BracketPositions` rows (`WinLocation`, `LoseLocation`, `MarkerPosition`) and set by migrations.
+
+- Losers bracket drops must cross over: a player dropping from the winners bracket must not face anyone they already played in their first losers match. Straight-across drops look valid and still produce a champion, so tests passing does not prove the routing is right.
+- Later losers rounds can produce a rematch in any double elimination bracket (both players can win their way to the same match). That is expected, not a bug.
+- Change routing with a new migration. Never edit a migration that has already been applied.
+- `LosersBracketRematchTests` plays every double elimination size through the API with fixed and seeded random results and checks the drop-in rule. Run it after any routing change. Rematches only show up for some results, so do not cut the number of random runs to make it faster.
+- Moving a drop means updating the `MarkerPosition` of the losers match that receives it. `BracketPositionMarkerTests` checks every drop's losers match has the same marker as the winners match feeding it.
+
+## Before Calling a Change Done
+
+- Run the integration tests and report the actual result, including failures.
+- Never weaken, skip or delete a test to make it pass.
+- For bracket routing changes, also trace one bracket by hand (16 players covers most cases) and say what you checked.
+
 ## Common Commands
 
 ### Backend (.NET)
@@ -107,7 +123,7 @@ SignalR hub (`BracketHub.cs`) provides real-time updates for:
 ### Test Structure
 - Base class: `IntegrationTestBase` provides common test utilities
 - Test factory: `IntegrationTestFactory` configures test environment with:
-  - In-memory SQL Server database using Testcontainers
+  - A real SQL Server instance running in Docker via Testcontainers (not in-memory)
   - Disabled rate limiting (`RateLimiting.Enabled = false`)
   - Custom JSON serialization options
 
