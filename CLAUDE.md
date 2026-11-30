@@ -17,6 +17,7 @@ Brackets are single or double elimination for 8, 16 or 32 players. The routing (
 - Losers bracket drops must cross over: a player dropping from the winners bracket must not face anyone they already played in their first losers match. Straight-across drops look valid and still produce a champion, so tests passing does not prove the routing is right.
 - Later losers rounds can produce a rematch in any double elimination bracket (both players can win their way to the same match). That is expected, not a bug.
 - Change routing with a new migration. Never edit a migration that has already been applied.
+- Read routing only through `BracketPositionsRepository`, never `dbContext.BracketPositions` directly, so the bracket view and scoring always agree. Its cache expires after 5 minutes, so a running app picks up a routing migration within 5 minutes; restart the app to apply it at once. `BracketPositionsCacheTests` checks scoring follows the routing the view shows.
 - `LosersBracketRematchTests` plays every double elimination size through the API with fixed and seeded random results and checks the drop-in rule. Run it after any routing change. Rematches only show up for some results, so do not cut the number of random runs to make it faster.
 - Moving a drop means updating the `MarkerPosition` of the losers match that receives it. `BracketPositionMarkerTests` checks every drop's losers match has the same marker as the winners match feeding it.
 

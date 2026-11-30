@@ -30,6 +30,7 @@ public static partial class PlacementEndpoints
 				[FromServices] GameScrubsV2DbContext dbContext,
 				[FromServices] IBracketHubService bracketHubService,
 				BracketRepository bracketRepository,
+				BracketPositionsRepository bracketPositionsRepository,
 				ILoggerFactory loggerFactory,
 				CancellationToken cancellationToken) =>
 			{
@@ -72,11 +73,11 @@ public static partial class PlacementEndpoints
 					.ToLower()
 					.Contains(IsDouble);
 
-				var bracketPositions = await dbContext.BracketPositions
-					.Where(position => position.Type == bracket.Type)
-					.ToListAsync(cancellationToken);
+				// Read through the same cache as the bracket view, so scoring and the view
+				// always agree on where winners and losers go.
+				var bracketPositions = await bracketPositionsRepository.GetByTypeAsync(bracket.Type, cancellationToken);
 
-				if (bracketPositions.Count == 0)
+				if (bracketPositions is null || bracketPositions.Count == 0)
 				{
 					return Results.InternalServerError(new MessageResponse("Bracket positions not found"));
 				}
